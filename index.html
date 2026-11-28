@@ -5,6 +5,8 @@
     <script>
       // ===== PICTURE: paste a new image link between the quotes =====
       var PICTURE_URL = "https://i.ibb.co/cSZb8Nyy/HWc-Gok-Cb-EAEs0m-N-catppuccin-macchiato.jpg";
+      // true = the picture frame takes a main color from the picture, false = theme color
+      var AUTO_BORDER_COLOR = true;
     </script>
     <link rel="icon" href="./favicon.ico" />
     <link href="./styles.css" rel="stylesheet">
@@ -14,7 +16,9 @@
       :root {
         --clock-color: #b7bdf8;
         --card-scale: 1.10; /* 1 = normal size, 1.25 = 25% bigger */
-        --text-scale: 0.9;  /* font size inside the card: 1 = normal, 0.9 = 10% smaller */
+        --text-scale: 0.8;  /* font size inside the card: 1 = normal, 0.9 = 10% smaller */
+        --picture-border: 2px; /* frame width around the picture, 0 = off */
+        --picture-border-color: var(--color-primary-base); /* theme color; any color code works */
         /* bookmark icon look: none = original colors, grayscale(1) = plain gray,
            the default below tints them lavender (change hue-rotate to shift the color) */
         --icon-filter: grayscale(1) sepia(1) hue-rotate(195deg) saturate(1.6);
@@ -23,6 +27,18 @@
       /* scales the whole card: picture, text, search bar, bookmarks */
       .surface {
         zoom: var(--card-scale);
+        /* under the curved border the card shows its border color, so no dark hairline can
+           appear where the border meets the picture or the content; the content area below
+           paints the normal card color on top */
+        background-color: var(--color-primary-base);
+        /* curve of the card's inner edge */
+        --inner-radius: max(0px, calc(var(--surface-borderRadius) - var(--space-smallest)));
+      }
+      .surface > main {
+        background-color: var(--color-bg-surface);
+        /* reach a little under the picture so its rounded right corners show the card color */
+        margin-left: calc(-1 * var(--inner-radius));
+        padding-left: calc(var(--space-large) + var(--inner-radius));
       }
 
       #ornament {
@@ -78,6 +94,31 @@
         white-space: nowrap;
       }
 
+      /* picture: a solid frame (the border color) with the image inset inside it.
+         The card's own rounded edge clips the left corners, so nothing of the image
+         touches the outer curve. */
+      .picture {
+        position: relative;
+        flex: 0 0 auto;
+        height: var(--picture-size);
+        max-width: 45%;
+        display: var(--display-image);
+        padding: var(--picture-border);
+        background: var(--picture-border-color);
+        z-index: 1;
+        /* right corners follow the curve of the card's inner edge */
+        border-radius: 0 var(--inner-radius) var(--inner-radius) 0;
+      }
+      .picture > img {
+        display: block;
+        height: 100%;
+        width: auto;
+        max-width: 100%;
+        object-fit: cover;
+        /* concentric with the outer curve, reduced by the frame width */
+        border-radius: max(0px, calc(var(--inner-radius) - var(--picture-border)));
+      }
+
       /* small icon in front of each bookmark */
       .bookmark-icon {
         width: 1em;
@@ -108,7 +149,7 @@
   </head>
   <body>
     <div class="surface">
-      <img id="picture" alt="" />
+      <div class="picture"><img id="picture" alt="" /></div>
       <main>
         <h1></h1>
         <div id="clock">
@@ -128,6 +169,44 @@
         <div id="ornament"></div>
         <script>
           document.getElementById("picture").src = PICTURE_URL;
+
+          // find a main color in the picture's pixel data (skips near-black, near-white and grey)
+          function mainColor(d) {
+            var bins = {}, best = null;
+            for (var i = 0; i < d.length; i += 4) {
+              if (d[i + 3] < 200) continue;
+              var r = d[i], g = d[i + 1], b = d[i + 2];
+              var max = Math.max(r, g, b), min = Math.min(r, g, b);
+              var sat = max === 0 ? 0 : (max - min) / max;
+              if (max < 60 || min > 215 || sat < 0.25) continue;
+              var key = (r >> 5) + "," + (g >> 5) + "," + (b >> 5);
+              var bin = bins[key] || (bins[key] = { score: 0, n: 0, r: 0, g: 0, b: 0 });
+              bin.score += sat; bin.n++; bin.r += r; bin.g += g; bin.b += b;
+              if (!best || bin.score > best.score) best = bin;
+            }
+            if (!best) return null;
+            var c = [best.r / best.n, best.g / best.n, best.b / best.n];
+            var k = 175 / Math.max(c[0], c[1], c[2]);       // brighten dark colors so the frame stays visible
+            if (k > 1) c = [c[0] * k, c[1] * k, c[2] * k];
+            return c.map(Math.round);
+          }
+
+          // optionally let the frame take a main color from the picture
+          if (AUTO_BORDER_COLOR) {
+            var probe = new Image();                 // separate copy, so the shown picture never depends on CORS
+            probe.crossOrigin = "anonymous";
+            probe.onload = function () {
+              try {
+                var cv = document.createElement("canvas");
+                cv.width = cv.height = 48;
+                var ctx = cv.getContext("2d");
+                ctx.drawImage(probe, 0, 0, 48, 48);
+                var c = mainColor(ctx.getImageData(0, 0, 48, 48).data);
+                if (c) document.documentElement.style.setProperty("--picture-border-color", "rgb(" + c.join(",") + ")");
+              } catch (e) { /* image host doesn't allow reading it: keep the theme color */ }
+            };
+            probe.src = PICTURE_URL;
+          }
 
           (function () {
             var t = document.querySelector("#clock .time");

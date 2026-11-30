@@ -2,12 +2,6 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <script>
-      // ===== PICTURE: paste a new image link between the quotes =====
-      var PICTURE_URL = "./picture-600.jpg";
-      // true = the picture frame takes a main color from the picture, false = theme color
-      var AUTO_BORDER_COLOR = true;
-    </script>
     <link rel="icon" href="./favicon.ico" />
     <link href="./styles.css" rel="stylesheet">
     <title>New tab</title>
@@ -17,106 +11,135 @@
         --clock-color: #b7bdf8;
         --card-scale: 1.1; /* 1 = normal size, 1.25 = 25% bigger */
         --text-scale: 0.9;  /* font size inside the card: 1 = normal, 0.9 = 10% smaller */
-        --picture-border: 2px; /* frame width around the picture, 0 = off */
-        --picture-border-color: var(--color-primary-base); /* theme color; any color code works */
+
+        /* widest the card gets on big screens (it still shrinks with the window);
+           the card scale above makes it look about 10% wider than this value */
+        --surface-maxWidth: 820px;
+
+        /* frosted glass card */
+        --card-opacity: 75%; /* 100% = solid card, lower = more see-through */
+        --card-frost: 14px;  /* how much the picture behind the card is blurred */
+        --border-opacity: 55%; /* the stepped colored border: 100% = solid, lower = more see-through */
+        --border-frost: 10px;  /* how much the picture behind the stepped border is blurred */
+
+        /* background picture behind the card */
+        --bg-image: url("./lily_1080p.webp"); /* path in this folder, or a link to an image */
+        --bg-dim: 0.45;    /* 1 = original brightness, lower = darker */
+        /* frosted glass look */
+        --bg-blur: 0px;    /* 0 = sharp picture, higher = softer */
+        --frost-haze: 0.07;  /* light milky veil over the picture, 0 = off */
+        --frost-grain: 0.22; /* fine grain, 0 = off, higher = rougher glass */
+
         /* bookmark icon look: none = original colors, grayscale(1) = plain gray,
            the default below tints them lavender (change hue-rotate to shift the color) */
         --icon-filter: grayscale(1) sepia(1) hue-rotate(195deg) saturate(1.6);
       }
 
-      /* scales the whole card: picture, text, search bar, bookmarks */
-      .surface {
-        zoom: var(--card-scale);
-        /* under the curved border the card shows its border color, so no dark hairline can
-           appear where the border meets the picture or the content; the content area below
-           paints the normal card color on top */
-        background-color: var(--color-primary-base);
-        /* curve of the card's inner edge */
-        --inner-radius: max(0px, calc(var(--surface-borderRadius) - var(--space-smallest)));
+      /* full-screen background picture, lightly blurred and dimmed */
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        background: var(--bg-image) center / cover no-repeat;
+        filter: blur(var(--bg-blur)) brightness(var(--bg-dim));
+        transform: scale(1.05); /* hides the soft, faded edges that blur creates */
       }
-      .surface > main {
-        background-color: var(--color-bg-surface);
-        /* reach a little under the picture so its rounded right corners show the card color */
-        margin-left: calc(-1 * var(--inner-radius));
-        padding-left: calc(var(--space-large) + var(--inner-radius));
+      /* frosted glass on top: a light milky haze plus fine grain */
+      body::after {
+        content: "";
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        pointer-events: none;
+        background:
+          url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+        opacity: var(--frost-grain);
+        mix-blend-mode: overlay;
+      }
+      html::after {
+        content: "";
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        pointer-events: none;
+        background: rgba(255, 255, 255, var(--frost-haze));
       }
 
-      #ornament {
-        flex: 1 1 0;
-        min-height: 0;
-        margin-top: var(--space-large);
-        background-image: repeating-linear-gradient(
-          45deg,
-          var(--color-primary-base) 0 2px,
-          transparent 2px 12px
+      /* .stack holds the card and its stepped border; it is placed and scaled like the card was before */
+      .stack {
+        position: fixed;
+        top: 0;
+        bottom: 0;
+        left: var(--space-largest);
+        right: var(--space-largest);
+        margin: auto;
+        height: max-content;
+        max-width: var(--surface-maxWidth);
+        zoom: var(--card-scale);
+      }
+
+      /* stepped border: four frosted glass bands in different colors, each one step further out */
+      .stack > .step {
+        --step: 6px; /* thickness of each band */
+        position: absolute;
+        inset: 0;
+        border-radius: var(--surface-borderRadius);
+        transform: translate(calc(var(--step) * var(--n)), calc(var(--step) * var(--n)));
+        /* only the visible L-shaped band, so the colors never stack on top of each other */
+        clip-path: polygon(
+          calc(100% - var(--step)) 0, 100% 0, 100% 100%, 0 100%,
+          0 calc(100% - var(--step)), calc(100% - var(--step)) calc(100% - var(--step))
         );
-        opacity: 0.25;
-        border-radius: 6px;
-        -webkit-mask-image: linear-gradient(to bottom, #000, transparent);
-        mask-image: linear-gradient(to bottom, #000, transparent);
+        background-color: color-mix(in srgb, var(--c) var(--border-opacity), transparent);
+        -webkit-backdrop-filter: blur(var(--border-frost));
+        backdrop-filter: blur(var(--border-frost));
       }
-      /* the content area is exactly as tall as the picture */
+      .step.s1 { --n: 1; --c: rgb(51, 54, 81); }
+      .step.s2 { --n: 2; --c: rgb(94, 99, 139); }
+      .step.s3 { --n: 3; --c: rgb(137, 145, 196); }
+      .step.s4 { --n: 4; --c: rgb(180, 190, 254); }
+
+      /* the card: slightly see-through, frosted glass */
+      .surface {
+        position: relative;
+        inset: auto;
+        margin: 0;
+        height: auto;
+        max-width: none;
+        box-shadow: none;
+        background-color: color-mix(in srgb, var(--color-bg-surface) var(--card-opacity), transparent);
+        -webkit-backdrop-filter: blur(var(--card-frost)) saturate(1.15);
+        backdrop-filter: blur(var(--card-frost)) saturate(1.15);
+      }
+
+      /* the card is exactly as tall as its content */
       .surface > main {
-        height: var(--picture-size);
-        overflow: hidden;
         font-size: calc(1em * var(--text-scale));
-      }
-      .surface > main > h1 {
-        font-size: calc(var(--font-size) * var(--space-large) * var(--text-scale));
       }
       .bookmark-group > h2 {
         font-size: calc(var(--font-size) * var(--space-medium) * var(--text-scale));
       }
+      #bookmarks {
+        margin-top: var(--space-medium);
+      }
 
-      /* the clock takes most of the free space (up to a max size) and scales its text to it */
       #clock {
-        flex: 4 1 0;
-        min-height: 0;
-        max-height: 4.5rem;
-        container-type: size;
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-        overflow: hidden;
+        margin-bottom: var(--space-medium);
       }
       #clock .time {
-        font-size: min(calc(2.4rem * var(--text-scale)), 50cqh);
+        font-size: calc(2.4rem * var(--text-scale));
         line-height: 1.1;
         color: var(--clock-color);
         font-variant-numeric: tabular-nums;
         white-space: nowrap;
       }
       #clock .date {
-        font-size: min(calc(1rem * var(--text-scale)), 20cqh);
+        font-size: calc(0.85rem * var(--text-scale));
         line-height: 1.2;
         color: var(--clock-color);
         opacity: 0.7;
         white-space: nowrap;
-      }
-
-      /* picture: a solid frame (the border color) with the image inset inside it.
-         The card's own rounded edge clips the left corners, so nothing of the image
-         touches the outer curve. */
-      .picture {
-        position: relative;
-        flex: 0 0 auto;
-        height: var(--picture-size);
-        max-width: 45%;
-        display: var(--display-image);
-        padding: var(--picture-border);
-        background: var(--picture-border-color);
-        z-index: 1;
-        /* right corners follow the curve of the card's inner edge */
-        border-radius: 0 var(--inner-radius) var(--inner-radius) 0;
-      }
-      .picture > img {
-        display: block;
-        height: 100%;
-        width: auto;
-        max-width: 100%;
-        object-fit: cover;
-        /* concentric with the outer curve, reduced by the frame width */
-        border-radius: max(0px, calc(var(--inner-radius) - var(--picture-border)));
       }
 
       /* small icon in front of each bookmark */
@@ -148,10 +171,10 @@
     </style>
   </head>
   <body>
+    <div class="stack">
+    <i class="step s4"></i><i class="step s3"></i><i class="step s2"></i><i class="step s1"></i>
     <div class="surface">
-      <div class="picture"><img id="picture" alt="" /></div>
       <main>
-        <h1></h1>
         <div id="clock">
           <div class="time"></div>
           <div class="date"></div>
@@ -166,48 +189,7 @@
         <div id="bookmarks">
           <!-- Bookmarks will get inserted here! -->
         </div>
-        <div id="ornament"></div>
         <script>
-          document.getElementById("picture").src = PICTURE_URL;
-
-          // find a main color in the picture's pixel data (skips near-black, near-white and grey)
-          function mainColor(d) {
-            var bins = {}, best = null;
-            for (var i = 0; i < d.length; i += 4) {
-              if (d[i + 3] < 200) continue;
-              var r = d[i], g = d[i + 1], b = d[i + 2];
-              var max = Math.max(r, g, b), min = Math.min(r, g, b);
-              var sat = max === 0 ? 0 : (max - min) / max;
-              if (max < 60 || min > 215 || sat < 0.25) continue;
-              var key = (r >> 5) + "," + (g >> 5) + "," + (b >> 5);
-              var bin = bins[key] || (bins[key] = { score: 0, n: 0, r: 0, g: 0, b: 0 });
-              bin.score += sat; bin.n++; bin.r += r; bin.g += g; bin.b += b;
-              if (!best || bin.score > best.score) best = bin;
-            }
-            if (!best) return null;
-            var c = [best.r / best.n, best.g / best.n, best.b / best.n];
-            var k = 175 / Math.max(c[0], c[1], c[2]);       // brighten dark colors so the frame stays visible
-            if (k > 1) c = [c[0] * k, c[1] * k, c[2] * k];
-            return c.map(Math.round);
-          }
-
-          // optionally let the frame take a main color from the picture
-          if (AUTO_BORDER_COLOR) {
-            var probe = new Image();                 // separate copy, so the shown picture never depends on CORS
-            probe.crossOrigin = "anonymous";
-            probe.onload = function () {
-              try {
-                var cv = document.createElement("canvas");
-                cv.width = cv.height = 48;
-                var ctx = cv.getContext("2d");
-                ctx.drawImage(probe, 0, 0, 48, 48);
-                var c = mainColor(ctx.getImageData(0, 0, 48, 48).data);
-                if (c) document.documentElement.style.setProperty("--picture-border-color", "rgb(" + c.join(",") + ")");
-              } catch (e) { /* image host doesn't allow reading it: keep the theme color */ }
-            };
-            probe.src = PICTURE_URL;
-          }
-
           (function () {
             var t = document.querySelector("#clock .time");
             var d = document.querySelector("#clock .date");
@@ -221,6 +203,7 @@
           })();
         </script>
       </main>
+    </div>
     </div>
     <a id="yags-link" title="Settings" href="https://prettycoffee.github.io/yet-another-generic-startpage/">Settings</a>
   </body>

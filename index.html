@@ -16,8 +16,13 @@
            the card scale above makes it look about 10% wider than this value */
         --surface-maxWidth: 820px;
 
+        /* move the whole card: 0px = original centered position,
+           positive = down / right, negative = up / left (any unit works, e.g. -40px or 5vh) */
+        --card-offset-y: 60px;
+        --card-offset-x: 0px;
+
         /* frosted glass card */
-        --card-opacity: 75%; /* 100% = solid card, lower = more see-through */
+        --card-opacity: 86%; /* 100% = solid card, lower = more see-through */
         --card-frost: 14px;  /* how much the picture behind the card is blurred */
         --border-opacity: 55%; /* the stepped colored border: 100% = solid, lower = more see-through */
         --border-frost: 10px;  /* how much the picture behind the stepped border is blurred */
@@ -77,6 +82,8 @@
         height: max-content;
         max-width: var(--surface-maxWidth);
         zoom: var(--card-scale);
+        /* divided by the scale so the offset is in real screen pixels */
+        transform: translate(calc(var(--card-offset-x) / var(--card-scale)), calc(var(--card-offset-y) / var(--card-scale)));
       }
 
       /* stepped border: four frosted glass bands in different colors, each one step further out */

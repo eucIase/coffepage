@@ -9,6 +9,7 @@
       /* settings */
       :root {
         --clock-color: #b7bdf8;
+        --clock-size: 1;          /* size of the date and time line, 1 = same as the bookmarks */
         --card-scale: 1.1; /* 1 = normal size, 1.25 = 25% bigger */
         --text-scale: 0.9;  /* font size inside the card: 1 = normal, 0.9 = 10% smaller */
 
@@ -18,7 +19,7 @@
 
         /* move the whole card: 0px = original centered position,
            positive = down / right, negative = up / left (any unit works, e.g. -40px or 5vh) */
-        --card-offset-y: -60px;
+        --card-offset-y: 0px;
         --card-offset-x: 0px;
 
         /* frosted glass card */
@@ -28,10 +29,10 @@
         --border-frost: 10px;  /* how much the picture behind the stepped border is blurred */
 
         /* background picture behind the card */
-        --bg-image: url("./wallp.webp"); /* path in this folder, or a link to an image */
+        --bg-image: url("./lily_1080p.webp"); /* path in this folder, or a link to an image */
         --bg-dim: 0.45;    /* 1 = original brightness, lower = darker */
         /* frosted glass look */
-        --bg-blur: 0px;    /* 0 = sharp picture, higher = softer */
+        --bg-blur: 4px;    /* 0 = sharp picture, higher = softer */
         --frost-haze: 0.07;  /* light milky veil over the picture, 0 = off */
         --frost-grain: 0.22; /* fine grain, 0 = off, higher = rougher glass */
 
@@ -128,25 +129,39 @@
         font-size: calc(var(--font-size) * var(--space-medium) * var(--text-scale));
       }
       #bookmarks {
-        margin-top: var(--space-medium);
+        margin-top: 0;
       }
 
-      #clock {
-        margin-bottom: var(--space-medium);
+      /* no search bar (hidden instead of deleted, so scripts.js keeps working untouched) */
+      #searchbar {
+        display: none;
       }
-      #clock .time {
-        font-size: calc(2.4rem * var(--text-scale));
-        line-height: 1.1;
+
+      /* date and time: a small one-liner in the top left corner of the page, outside the card */
+      #clock {
+        position: fixed;
+        top: var(--space-medium);
+        left: var(--space-large);
+        text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6); /* keeps it readable on bright spots of the picture */
+        display: flex;
+        align-items: baseline;
+        gap: 0.75em;
+        font-size: calc(1em * var(--clock-size));
+        line-height: 1.2;
         color: var(--clock-color);
-        font-variant-numeric: tabular-nums;
         white-space: nowrap;
       }
       #clock .date {
-        font-size: calc(0.85rem * var(--text-scale));
-        line-height: 1.2;
-        color: var(--clock-color);
+        order: -1;
         opacity: 0.7;
-        white-space: nowrap;
+      }
+      #clock .time::before {
+        content: "\00B7";
+        margin-right: 0.75em;
+        opacity: 0.5;
+      }
+      #clock .time {
+        font-variant-numeric: tabular-nums;
       }
 
       /* small icon in front of each bookmark */
@@ -178,14 +193,14 @@
     </style>
   </head>
   <body>
+    <div id="clock">
+      <div class="time"></div>
+      <div class="date"></div>
+    </div>
     <div class="stack">
     <i class="step s4"></i><i class="step s3"></i><i class="step s2"></i><i class="step s1"></i>
     <div class="surface">
       <main>
-        <div id="clock">
-          <div class="time"></div>
-          <div class="date"></div>
-        </div>
         <div id="searchbar">
           <button>
             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-search"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
@@ -202,7 +217,7 @@
             var d = document.querySelector("#clock .date");
             function tick() {
               var now = new Date();
-              t.textContent = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+              t.textContent = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
               d.textContent = now.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
             }
             tick();
